@@ -240,21 +240,6 @@ curl -X POST https://yourdomain.com/api/logs/ingest \
   -d '{"events": [...], "source": "endpoint-agent"}'
 ```
 
----
-
-## Subscription Tiers
-
-| Feature | Starter ($99/mo) | Professional ($499/mo) | Enterprise ($1,999/mo) |
-|---|---|---|---|
-| AI Agents | 3 | 10 | Unlimited |
-| Events/month | 1M | 50M | Unlimited |
-| Data Retention | 30 days | 90 days | 1 year |
-| Seats | 5 | 25 | Unlimited |
-| Threat Intel Feeds | ❌ | ✅ | ✅ |
-| SOAR / Playbooks | ❌ | ✅ | ✅ |
-| API Access | ❌ | ✅ | ✅ |
-| SSO/SAML | ❌ | ❌ | ✅ |
-| Dedicated Support | ❌ | ❌ | ✅ |
 
 ---
 
@@ -323,4 +308,4 @@ docker compose exec redis redis-cli -a YOUR_PASSWORD ping
 ---
 
 ## License
-Proprietary — All rights reserved. Contact hello@socplatform.io for licensing.
+Proprietary — All rights reserved. Contact (DravonSOC by WBMAUK) muhammad.umeerr71@gmail.com for licensing.
