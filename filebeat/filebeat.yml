@@ -1,0 +1,83 @@
+filebeat.inputs:
+
+  # ── SSH / Auth events ───────────────────────────────────────────────────────
+  - type: log
+    id: auth-log
+    enabled: true
+    paths:
+      - /hostlogs/auth.log
+      - /hostlogs/secure
+    fields:
+      source_type: auth
+      vendor: linux
+      event_type: authentication
+    fields_under_root: true
+
+  # ── Syslog / kernel ────────────────────────────────────────────────────────
+  - type: log
+    id: syslog
+    enabled: true
+    paths:
+      - /hostlogs/syslog
+      - /hostlogs/messages
+    fields:
+      source_type: syslog
+      vendor: linux
+      event_type: system
+    fields_under_root: true
+
+  # ── Nginx / Apache access logs ────────────────────────────────────────────
+  - type: log
+    id: nginx-access
+    enabled: true
+    paths:
+      - /hostlogs/nginx/access.log
+      - /hostlogs/apache2/access.log
+    fields:
+      source_type: web_access
+      vendor: nginx
+      event_type: http_access
+    fields_under_root: true
+
+  # ── UFW / firewall ────────────────────────────────────────────────────────
+  - type: log
+    id: ufw
+    enabled: true
+    paths:
+      - /hostlogs/ufw.log
+      - /hostlogs/kern.log
+    fields:
+      source_type: firewall
+      vendor: ufw
+      event_type: firewall
+    fields_under_root: true
+    include_lines: ['UFW BLOCK', 'UFW ALLOW', 'IPTABLES', 'DPT=']
+
+processors:
+  - add_host_metadata:
+      when.not.contains.tags: forwarded
+  - rename:
+      fields:
+        - from: "log.file.path"
+          to: "log_path"
+      ignore_missing: true
+      fail_on_error: false
+
+# ── Output: Kafka → soc.logs.raw (consumed by backend detection pipeline) ──
+output.kafka:
+  enabled: true
+  hosts: ["kafka:9092"]
+  topic: "soc.logs.raw"
+  codec.json:
+    pretty: false
+  partition.round_robin:
+    reachable_only: false
+  required_acks: 1
+  compression: gzip
+  max_message_bytes: 1000000
+  bulk_max_size: 2048
+
+logging.level: info
+logging.to_stderr: true
+
+monitoring.enabled: false

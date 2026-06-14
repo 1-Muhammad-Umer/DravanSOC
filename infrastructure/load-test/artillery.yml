@@ -1,0 +1,165 @@
+# DravonSOC Artillery Load Test
+#
+# Usage:
+#   npm install -g artillery artillery-plugin-expect
+#   TEST_EMAIL=admin@test.com TEST_PASS=password artillery run artillery.yml
+#
+# Generates an HTML report with: artillery run --output report.json artillery.yml
+#                                artillery report report.json
+
+config:
+  target: "{{ $processEnvironment.BASE_URL || 'http://localhost:5000' }}"
+  plugins:
+    expect: {}
+
+  phases:
+    - name:     "warm-up"
+      duration: 60
+      arrivalRate: 5
+
+    - name:     "ramp"
+      duration: 120
+      arrivalRate: 5
+      rampTo: 50
+
+    - name:     "sustained"
+      duration: 300
+      arrivalRate: 50
+
+    - name:     "spike"
+      duration: 60
+      arrivalRate: 200
+
+    - name:     "cool-down"
+      duration: 60
+      arrivalRate: 5
+
+  defaults:
+    headers:
+      Content-Type: "application/json"
+      Accept:       "application/json"
+
+  ensure:
+    p95: 500          # 95th percentile < 500ms
+    p99: 1500
+    maxErrorRate: 2   # < 2% errors
+
+  variables:
+    testEmail: "{{ $processEnvironment.TEST_EMAIL || 'admin@test.com' }}"
+    testPass:  "{{ $processEnvironment.TEST_PASS  || 'password' }}"
+
+# ── Scenario: Full user session ────────────────────────────────────────────────
+scenarios:
+  - name: "Authenticated user session"
+    weight: 70
+    flow:
+      # Login
+      - post:
+          url: "/api/auth/login"
+          json:
+            email:    "{{ testEmail }}"
+            password: "{{ testPass }}"
+          capture:
+            - json: "$.token"
+              as:   "authToken"
+          expect:
+            - statusCode: 200
+            - hasProperty: "token"
+
+      # Dashboard stats
+      - get:
+          url: "/api/dashboard/stats"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          expect:
+            - statusCode: 200
+
+      - think: 1
+
+      # Alerts (paginated)
+      - get:
+          url: "/api/alerts?page=1&limit=25"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          expect:
+            - statusCode: 200
+
+      - think: 2
+
+      # Incidents
+      - get:
+          url: "/api/incidents?status=open"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          expect:
+            - statusCode: 200
+
+      - think: 1
+
+      # Agents
+      - get:
+          url: "/api/agents"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          expect:
+            - statusCode: 200
+
+      - think: 3
+
+  - name: "Executive dashboard"
+    weight: 15
+    flow:
+      - post:
+          url: "/api/auth/login"
+          json:
+            email:    "{{ testEmail }}"
+            password: "{{ testPass }}"
+          capture:
+            - json: "$.token"
+              as:   "authToken"
+          expect:
+            - statusCode: 200
+
+      - get:
+          url: "/api/executive/kpis?days=30"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          expect:
+            - statusCode: 200
+
+      - get:
+          url: "/api/executive/posture"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          expect:
+            - statusCode: 200
+
+      - get:
+          url: "/api/mitre/coverage?days=30"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          expect:
+            - statusCode: 200
+
+      - think: 5
+
+  - name: "Health check (unauthenticated)"
+    weight: 10
+    flow:
+      - get:
+          url: "/health"
+          expect:
+            - statusCode: 200
+            - hasProperty: "status"
+
+  - name: "Auth rate-limit probing"
+    weight: 5
+    flow:
+      - post:
+          url: "/api/auth/login"
+          json:
+            email:    "probe@invalid.test"
+            password: "wrongpassword"
+          # Expect 401 — NOT 429 for single failures
+          expect:
+            - statusCode: 401
